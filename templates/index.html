@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetSecure SIEM — Centre de Supervision</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <header>
+    <div class="brand">🛡️ NetSecure SIEM</div>
+    <nav>
+      <button class="nav-btn active" data-tab="dashboard">Tableau de bord</button>
+      <button class="nav-btn" data-tab="alerts">Alertes & JSON</button>
+      <button class="nav-btn" data-tab="network">Réseau</button>
+      <button class="nav-btn" data-tab="reports">Rapports</button>
+      <button class="nav-btn" data-tab="admin">Administration</button>
+    </nav>
+  </header>
+
+  <main>
+    <!-- 1. TABLEAU DE BORD -->
+    <section id="tab-dashboard" class="tab-section active">
+      <div class="kpis">
+        <div class="card"><div class="kpi-label">Événements</div><div class="kpi-num" id="k-events">0</div></div>
+        <div class="card"><div class="kpi-label">Alertes totales</div><div class="kpi-num" id="k-alerts">0</div></div>
+        <div class="card"><div class="kpi-label">Critiques</div><div class="kpi-num" id="k-crit" style="color:var(--crit)">0</div></div>
+        <div class="card"><div class="kpi-label">Élevées</div><div class="kpi-num" id="k-high" style="color:var(--high)">0</div></div>
+        <div class="card"><div class="kpi-label">Moyennes</div><div class="kpi-num" id="k-med" style="color:var(--med)">0</div></div>
+        <div class="card"><div class="kpi-label">Faibles</div><div class="kpi-num" id="k-low" style="color:var(--low)">0</div></div>
+      </div>
+
+      <div class="toolbar no-print">
+        <button class="primary" onclick="simBruteForce()">⚡ Simuler Brute Force</button>
+        <button onclick="simSuspiciousEvent()">🚨 Simuler Événement Critique</button>
+        <button onclick="refreshAll()">🔄 Actualiser</button>
+      </div>
+
+      <div class="charts-grid">
+        <div class="card">
+          <h3>Répartition par gravité</h3>
+          <canvas id="sevChart"></canvas>
+        </div>
+        <div class="card">
+          <h3>Flux des alertes récentes</h3>
+          <canvas id="timeChart"></canvas>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Dernières alertes détectées</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>ID</th><th>Gravité</th><th>IP Source</th><th>Règle & Analyse</th><th>Statut</th></tr>
+            </thead>
+            <tbody id="dash-alerts-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 2. GESTION DES ALERTES & IMPORT JSON -->
+    <section id="tab-alerts" class="tab-section">
+      <div class="card">
+        <h3>Importer des journaux JSON</h3>
+        <textarea id="json-input">[
+  {"timestamp":"2026-12-16T20:01:00Z","source_ip":"192.168.1.50","username":"admin","event_type":"login_failed","severity":"medium","details":"SSH auth failed"},
+  {"timestamp":"2026-12-16T20:02:00Z","source_ip":"192.168.1.50","username":"admin","event_type":"login_failed","severity":"medium","details":"SSH auth failed"},
+  {"timestamp":"2026-12-16T20:03:00Z","source_ip":"192.168.1.50","username":"admin","event_type":"login_failed","severity":"medium","details":"SSH auth failed"},
+  {"timestamp":"2026-12-16T20:04:00Z","source_ip":"192.168.1.50","username":"admin","event_type":"login_failed","severity":"medium","details":"SSH auth failed"},
+  {"timestamp":"2026-12-16T20:05:00Z","source_ip":"192.168.1.50","username":"admin","event_type":"login_failed","severity":"medium","details":"SSH auth failed"}
+]</textarea>
+        <div class="toolbar" style="margin-top:8px; margin-bottom:0;">
+          <button class="primary" onclick="ingestJson()">Analyser & Enregistrer</button>
+          <span class="msg" id="ingest-msg"></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>Filtrer et gérer les alertes</h3>
+        <div class="toolbar">
+          <input type="text" id="f-q" placeholder="IP, règle, mot-clé..." />
+          <select id="f-sev">
+            <option value="">Toutes gravités</option>
+            <option value="critical">Critical</option>
+            <option value="high">High</option>
+            <option value="medium">Medium</option>
+            <option value="low">Low</option>
+          </select>
+          <select id="f-status">
+            <option value="">Tous statuts</option>
+            <option value="open">Open</option>
+            <option value="investigating">Investigating</option>
+            <option value="resolved">Resolved</option>
+          </select>
+          <button class="primary" onclick="loadAlertsTable()">Appliquer</button>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>ID</th><th>Horodatage</th><th>Gravité</th><th>IP</th><th>Explication</th><th>Statut</th></tr>
+            </thead>
+            <tbody id="full-alerts-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 3. SURVEILLANCE RÉSEAU -->
+    <section id="tab-network" class="tab-section">
+      <div class="card">
+        <h3>Ajouter ou autoriser un équipement</h3>
+        <div class="toolbar">
+          <input type="text" id="a-host" placeholder="Nom machine (ex: SRV-WEB)" />
+          <input type="text" id="a-ip" placeholder="IP (ex: 192.168.1.25)" />
+          <input type="text" id="a-role" placeholder="Rôle (ex: Serveur Web)" />
+          <select id="a-auth">
+            <option value="1">Autorisé</option>
+            <option value="0">Non autorisé</option>
+          </select>
+          <button class="primary" onclick="saveAsset()">Enregistrer</button>
+        </div>
+        <div class="msg" id="asset-msg"></div>
+      </div>
+
+      <div class="card">
+        <h3>Équipements & Périmètre Réseau</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Machine</th><th>Adresse IP</th><th>Rôle</th><th>Périmètre</th><th>État</th><th>Dernière activité</th></tr>
+            </thead>
+            <tbody id="assets-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. RAPPORTS -->
+    <section id="tab-reports" class="tab-section">
+      <div class="card">
+        <h3>Rapports & Exportation</h3>
+        <div class="toolbar">
+          <a href="/api/export.csv"><button class="primary" type="button">⬇ Télécharger CSV</button></a>
+          <button onclick="window.print()">🖨 Imprimer / Enregistrer en PDF</button>
+        </div>
+        <div id="report-summary" class="msg"></div>
+      </div>
+      <div class="card">
+        <h3>Top IP sources d'alertes</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Adresse IP</th><th>Nombre d'alertes</th></tr></thead>
+            <tbody id="top-ips-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. ADMINISTRATION -->
+    <section id="tab-admin" class="tab-section">
+      <div class="card">
+        <h3>Paramètres du moteur de détection</h3>
+        <div class="toolbar">
+          <label>Seuil Force Brute : <input type="number" id="cfg-threshold" min="1" max="100" value="5" style="width:80px;" /></label>
+          <label>Fenêtre (min) : <input type="number" id="cfg-window" min="1" max="120" value="5" style="width:80px;" /></label>
+          <button class="primary" onclick="saveSettings()">Sauvegarder</button>
+        </div>
+        <div class="msg" id="admin-msg"></div>
+      </div>
+
+      <div class="card">
+        <h3>Journal d'audit (actions)</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>ID</th><th>Horodatage</th><th>Acteur</th><th>Action</th></tr></thead>
+            <tbody id="audit-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>
