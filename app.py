@@ -3,7 +3,7 @@ import io
 import os
 from datetime import datetime, timezone
 from flask import Flask, Response, jsonify, render_template, request
-from analyzer import analyze_event
+from analyzer import analyze_event_batch
 from database import get_connection, init_db
 
 app = Flask(__name__)
@@ -27,6 +27,7 @@ def get_settings_map(conn) -> dict:
     return {
         "brute_force_threshold": max(1, int(data.get("brute_force_threshold", "5"))),
         "window_minutes": max(1, int(data.get("window_minutes", "5"))),
+        "ewma_lambda": float(data.get("ewma_lambda", "0.3")),
     }
 
 
@@ -47,6 +48,8 @@ def ingest_logs():
 
     inserted_events = 0
     created_alerts = 0
+    batch_for_analysis = []
+    inserted_event_ids = []
 
     with get_connection() as conn:
         cfg = get_settings_map(conn)
@@ -79,6 +82,7 @@ def ingest_logs():
             )
             event_id = cur.lastrowid
             inserted_events += 1
+            inserted_event_ids.append(event_id)
 
             conn.execute(
                 """
@@ -91,50 +95,51 @@ def ingest_logs():
                 (f"HOST-{source_ip}", source_ip, ts),
             )
 
-            recent_rows = conn.execute(
-                """
-                SELECT timestamp, source_ip, username, event_type, severity, details
-                FROM events
-                WHERE source_ip = ?
-                ORDER BY id DESC
-                LIMIT 100
-                """,
-                (source_ip,),
-            ).fetchall()
-            recent_events = [dict(r) for r in recent_rows]
-
-            event_obj = {
-                "timestamp": ts,
-                "source_ip": source_ip,
-                "username": username,
-                "event_type": event_type,
-                "severity": severity,
-                "details": details,
-            }
-            generated = analyze_event(
-                event_obj,
-                recent_events,
-                authorized_ips=authorized_ips,
-                brute_force_threshold=cfg["brute_force_threshold"],
-                window_minutes=cfg["window_minutes"],
+            batch_for_analysis.append(
+                {
+                    "timestamp": ts,
+                    "source_ip": source_ip,
+                    "username": username,
+                    "event_type": event_type,
+                    "severity": severity,
+                    "details": details,
+                }
             )
 
-            for al in generated:
-                conn.execute(
-                    """
-                    INSERT INTO alerts (event_id, rule_name, severity, source_ip, explanation, status, timestamp)
-                    VALUES (?, ?, ?, ?, ?, 'open', ?)
-                    """,
-                    (
-                        event_id,
-                        al["rule_name"],
-                        al["severity"],
-                        al["source_ip"],
-                        al["explanation"],
-                        al["timestamp"],
-                    ),
-                )
-                created_alerts += 1
+        generated = analyze_event_batch(
+            batch_for_analysis,
+            authorized_ips=authorized_ips,
+            brute_force_threshold=cfg["brute_force_threshold"],
+            window_minutes=cfg["window_minutes"],
+            ewma_lambda=cfg["ewma_lambda"],
+        )
+
+        fallback_event_id = inserted_event_ids[-1] if inserted_event_ids else None
+        for al in generated:
+            rule_name = al.get("rule") or al.get("rule_name") or "Alerte Statistique"
+            sev_norm = str(al.get("severity", "high")).lower()
+            if sev_norm not in VALID_SEVERITIES:
+                sev_norm = "high"
+            explanation = al.get("description") or al.get("explanation") or ""
+            stat_score = al.get("stat_score")
+            if stat_score is not None:
+                explanation = f"{explanation} [Bayes={stat_score}]".strip()
+
+            conn.execute(
+                """
+                INSERT INTO alerts (event_id, rule_name, severity, source_ip, explanation, status, timestamp)
+                VALUES (?, ?, ?, ?, ?, 'open', ?)
+                """,
+                (
+                    fallback_event_id,
+                    rule_name,
+                    sev_norm,
+                    al.get("source_ip", "unknown"),
+                    explanation,
+                    al.get("timestamp") or datetime.now(timezone.utc).isoformat(),
+                ),
+            )
+            created_alerts += 1
 
         log_audit(conn, "analyst", f"Ingestion de {inserted_events} événement(s) -> {created_alerts} alerte(s)")
         conn.commit()
@@ -144,6 +149,7 @@ def ingest_logs():
             "status": "ok",
             "events_ingested": inserted_events,
             "alerts_created": created_alerts,
+            "message": f"Ingéré : {inserted_events} événement(s), {created_alerts} alerte(s) créée(s).",
         }
     ), 201
 
@@ -284,14 +290,16 @@ def update_settings():
     data = request.get_json(silent=True) or {}
     threshold = max(1, min(100, int(data.get("brute_force_threshold", 5))))
     window = max(1, min(120, int(data.get("window_minutes", 5))))
+    ewma_lambda = max(0.05, min(1.0, float(data.get("ewma_lambda", 0.3))))
 
     with get_connection() as conn:
         conn.execute("REPLACE INTO settings (key, value) VALUES ('brute_force_threshold', ?)", (str(threshold),))
         conn.execute("REPLACE INTO settings (key, value) VALUES ('window_minutes', ?)", (str(window),))
-        log_audit(conn, "admin", f"Règles mises à jour : seuil={threshold}, fenêtre={window} min")
+        conn.execute("REPLACE INTO settings (key, value) VALUES ('ewma_lambda', ?)", (str(ewma_lambda),))
+        log_audit(conn, "admin", f"Règles mises à jour : seuil={threshold}, fenêtre={window} min, λ={ewma_lambda}")
         conn.commit()
 
-    return jsonify({"brute_force_threshold": threshold, "window_minutes": window})
+    return jsonify({"brute_force_threshold": threshold, "window_minutes": window, "ewma_lambda": ewma_lambda})
 
 
 @app.get("/api/export.csv")

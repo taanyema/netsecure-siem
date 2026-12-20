@@ -1,189 +1,223 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>NetSecure SIEM — Centre de Supervision</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>NetSecure SIEM — Poste de commande SOC & Statistique</title>
+  <link rel="stylesheet" href="/static/style.css" />
 </head>
 <body>
-  <header>
-    <div class="brand">🛡️ NetSecure SIEM</div>
-    <nav>
-      <button class="nav-btn active" data-tab="dashboard">Tableau de bord</button>
-      <button class="nav-btn" data-tab="alerts">Alertes & JSON</button>
-      <button class="nav-btn" data-tab="network">Réseau</button>
-      <button class="nav-btn" data-tab="reports">Rapports</button>
-      <button class="nav-btn" data-tab="admin">Administration</button>
-    </nav>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span>NetSecure SIEM</span>
+        <span class="brand-badge">SOC + Stats</span>
+      </div>
+      <nav class="tabs" aria-label="Navigation principale">
+        <button class="tab-btn active" data-tab="hub">Accueil</button>
+        <button class="tab-btn" data-tab="dashboard">Tableau de bord</button>
+        <button class="tab-btn" data-tab="stats">Moteur Statistique</button>
+        <button class="tab-btn" data-tab="alerts">Alertes &amp; JSON</button>
+        <button class="tab-btn" data-tab="network">Réseau</button>
+        <button class="tab-btn" data-tab="reports">Rapports</button>
+        <button class="tab-btn" data-tab="admin">Administration</button>
+      </nav>
+    </div>
   </header>
 
-  <main>
-    <!-- 1. TABLEAU DE BORD -->
-    <section id="tab-dashboard" class="tab-section active">
-      <div class="kpis">
-        <div class="card"><div class="kpi-label">Événements</div><div class="kpi-num" id="k-events">0</div></div>
-        <div class="card"><div class="kpi-label">Alertes totales</div><div class="kpi-num" id="k-alerts">0</div></div>
-        <div class="card"><div class="kpi-label">Critiques</div><div class="kpi-num" id="k-crit" style="color:var(--crit)">0</div></div>
-        <div class="card"><div class="kpi-label">Élevées</div><div class="kpi-num" id="k-high" style="color:var(--high)">0</div></div>
-        <div class="card"><div class="kpi-label">Moyennes</div><div class="kpi-num" id="k-med" style="color:var(--med)">0</div></div>
-        <div class="card"><div class="kpi-label">Faibles</div><div class="kpi-num" id="k-low" style="color:var(--low)">0</div></div>
+  <main class="container">
+    <!-- HUB D'ACCUEIL -->
+    <section id="tab-hub" class="panel active">
+      <div class="hero">
+        <h1>Centre de supervision &amp; d'analyse statistique</h1>
+        <p>Choisissez un module ci-dessous pour accéder directement à la fonctionnalité souhaitée : surveillance temps réel, modèles EWMA/Bayésiens, ingestion JSON, périmètre réseau, rapports ou administration.</p>
       </div>
 
-      <div class="toolbar no-print">
-        <button class="primary" onclick="simBruteForce()">⚡ Simuler Brute Force</button>
-        <button onclick="simSuspiciousEvent()">🚨 Simuler Événement Critique</button>
-        <button onclick="refreshAll()">🔄 Actualiser</button>
+      <div class="hub-grid">
+        <button class="hub-card" data-jump="dashboard">
+          <span class="tag">SUPERVISION</span>
+          <h3>Tableau de bord SOC</h3>
+          <p>KPIs en direct, simulation d'attaques et flux des dernières alertes.</p>
+        </button>
+        <button class="hub-card" data-jump="stats">
+          <span class="tag">MODÉLISATION</span>
+          <h3>Moteur Statistique</h3>
+          <p>Carte EWMA, entropie de Shannon et probabilité bayésienne d'incident.</p>
+        </button>
+        <button class="hub-card" data-jump="alerts">
+          <span class="tag">INGESTION</span>
+          <h3>Alertes &amp; JSON</h3>
+          <p>Importer des journaux JSON, filtrer par gravité et gérer les statuts.</p>
+        </button>
+        <button class="hub-card" data-jump="network">
+          <span class="tag">PÉRIMÈTRE</span>
+          <h3>Réseau &amp; Équipements</h3>
+          <p>Autoriser des machines, repérer les hôtes hors périmètre et suivre l'activité.</p>
+        </button>
+        <button class="hub-card" data-jump="reports">
+          <span class="tag">DÉCISION</span>
+          <h3>Rapports &amp; Export CSV</h3>
+          <p>Synthèse exécutive prête à présenter et export des alertes.</p>
+        </button>
+        <button class="hub-card" data-jump="admin">
+          <span class="tag">GOUVERNANCE</span>
+          <h3>Administration &amp; Audit</h3>
+          <p>Régler seuils, fenêtre temporelle, λ EWMA et consulter le journal d'audit.</p>
+        </button>
+      </div>
+    </section>
+
+    <!-- TABLEAU DE BORD -->
+    <section id="tab-dashboard" class="panel">
+      <div class="kpi-grid">
+        <div class="card"><div class="kpi-label">Événements</div><div class="kpi-value" id="kpi-events">0</div></div>
+        <div class="card"><div class="kpi-label">Alertes totales</div><div class="kpi-value" id="kpi-alerts">0</div></div>
+        <div class="card"><div class="kpi-label">Critiques</div><div class="kpi-value" id="kpi-crit">0</div></div>
+        <div class="card"><div class="kpi-label">Élevées</div><div class="kpi-value" id="kpi-high">0</div></div>
       </div>
 
-      <div class="charts-grid">
-        <div class="card">
-          <h3>Répartition par gravité</h3>
-          <canvas id="sevChart"></canvas>
+      <div class="card">
+        <div class="row">
+          <button class="btn" id="btn-sim-bf">Simuler Force Brute</button>
+          <button class="btn btn-secondary" id="btn-sim-crit">Simuler Événement Critique</button>
+          <button class="btn btn-secondary" id="btn-refresh">Actualiser</button>
         </div>
-        <div class="card">
-          <h3>Flux des alertes récentes</h3>
-          <canvas id="timeChart"></canvas>
-        </div>
+        <div class="status-msg" id="sim-status"></div>
       </div>
 
       <div class="card">
         <h3>Dernières alertes détectées</h3>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th>ID</th><th>Gravité</th><th>IP Source</th><th>Règle & Analyse</th><th>Statut</th></tr>
-            </thead>
-            <tbody id="dash-alerts-body"></tbody>
-          </table>
-        </div>
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Gravité</th><th>IP Source</th><th>Règle &amp; Analyse</th><th>Statut</th></tr>
+          </thead>
+          <tbody id="dashboard-alerts-body"></tbody>
+        </table>
       </div>
     </section>
 
-    <!-- 2. GESTION DES ALERTES & IMPORT JSON -->
-    <section id="tab-alerts" class="tab-section">
+    <!-- MOTEUR STATISTIQUE -->
+    <section id="tab-stats" class="panel">
       <div class="card">
-        <h3>Importer des journaux JSON</h3>
-        <textarea id="json-input">[
-  {"timestamp":"2026-12-16T20:01:00Z","source_ip":"192.168.1.50","username":"admin","event_type":"login_failed","severity":"medium","details":"SSH auth failed"},
-  {"timestamp":"2026-12-16T20:02:00Z","source_ip":"192.168.1.50","username":"admin","event_type":"login_failed","severity":"medium","details":"SSH auth failed"},
-  {"timestamp":"2026-12-16T20:03:00Z","source_ip":"192.168.1.50","username":"admin","event_type":"login_failed","severity":"medium","details":"SSH auth failed"},
-  {"timestamp":"2026-12-16T20:04:00Z","source_ip":"192.168.1.50","username":"admin","event_type":"login_failed","severity":"medium","details":"SSH auth failed"},
-  {"timestamp":"2026-12-16T20:05:00Z","source_ip":"192.168.1.50","username":"admin","event_type":"login_failed","severity":"medium","details":"SSH auth failed"}
-]</textarea>
-        <div class="toolbar" style="margin-top:8px; margin-bottom:0;">
-          <button class="primary" onclick="ingestJson()">Analyser & Enregistrer</button>
-          <span class="msg" id="ingest-msg"></span>
+        <h2>Simulateur Statistique (EWMA + Entropie + Bayes)</h2>
+        <p style="color: var(--muted);">Testez un vecteur de comptages (ex. échecs par minute) pour évaluer la dérive par carte de contrôle EWMA.</p>
+        <div class="row">
+          <input id="ewma-series" value="1,1,2,1,4,6,8" style="flex: 1; min-width: 200px;" />
+          <input id="ewma-lambda" type="number" step="0.05" min="0.05" max="1" value="0.3" style="width: 110px;" />
+          <button class="btn" id="btn-calc-ewma">Calculer EWMA</button>
         </div>
+        <div class="status-msg" id="ewma-result">En attente de calcul.</div>
+      </div>
+
+      <div class="card">
+        <h3>Entropie de Shannon (diversité des cibles)</h3>
+        <div class="row">
+          <input id="entropy-items" value="admin,root,svc_backup,guest,deploy" style="flex: 1; min-width: 220px;" />
+          <button class="btn btn-secondary" id="btn-calc-entropy">Calculer Entropie</button>
+        </div>
+        <div class="status-msg" id="entropy-result">En attente de calcul.</div>
+      </div>
+    </section>
+
+    <!-- ALERTES & JSON -->
+    <section id="tab-alerts" class="panel">
+      <div class="card">
+        <h2>Importer des journaux JSON</h2>
+        <textarea id="json-input">[{"timestamp":"2026-12-20T07:30:00Z","source_ip":"192.168.1.50","username":"admin","event_type":"login_failed","severity":"medium","details":"SSH auth failed"}]</textarea>
+        <div class="row" style="margin-top: 10px;">
+          <button class="btn" id="btn-ingest">Analyser &amp; Enregistrer</button>
+        </div>
+        <div class="status-msg" id="ingest-status"></div>
       </div>
 
       <div class="card">
         <h3>Filtrer et gérer les alertes</h3>
-        <div class="toolbar">
-          <input type="text" id="f-q" placeholder="IP, règle, mot-clé..." />
-          <select id="f-sev">
+        <div class="row" style="margin-bottom: 10px;">
+          <input id="filter-q" placeholder="IP, règle, mot-clé..." />
+          <select id="filter-sev">
             <option value="">Toutes gravités</option>
-            <option value="critical">Critical</option>
-            <option value="high">High</option>
-            <option value="medium">Medium</option>
-            <option value="low">Low</option>
+            <option value="CRITICAL">CRITICAL</option>
+            <option value="HIGH">HIGH</option>
+            <option value="MEDIUM">MEDIUM</option>
+            <option value="LOW">LOW</option>
           </select>
-          <select id="f-status">
+          <select id="filter-status">
             <option value="">Tous statuts</option>
-            <option value="open">Open</option>
-            <option value="investigating">Investigating</option>
-            <option value="resolved">Resolved</option>
+            <option value="open">open</option>
+            <option value="investigating">investigating</option>
+            <option value="resolved">resolved</option>
           </select>
-          <button class="primary" onclick="loadAlertsTable()">Appliquer</button>
+          <button class="btn" id="btn-filter">Appliquer</button>
         </div>
-
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th>ID</th><th>Horodatage</th><th>Gravité</th><th>IP</th><th>Explication</th><th>Statut</th></tr>
-            </thead>
-            <tbody id="full-alerts-body"></tbody>
-          </table>
-        </div>
+        <table>
+          <thead>
+            <tr><th>ID</th><th>Horodatage</th><th>Gravité</th><th>IP</th><th>Règle</th><th>Statut</th></tr>
+          </thead>
+          <tbody id="alerts-table-body"></tbody>
+        </table>
       </div>
     </section>
 
-    <!-- 3. SURVEILLANCE RÉSEAU -->
-    <section id="tab-network" class="tab-section">
+    <!-- RÉSEAU -->
+    <section id="tab-network" class="panel">
       <div class="card">
-        <h3>Ajouter ou autoriser un équipement</h3>
-        <div class="toolbar">
-          <input type="text" id="a-host" placeholder="Nom machine (ex: SRV-WEB)" />
-          <input type="text" id="a-ip" placeholder="IP (ex: 192.168.1.25)" />
-          <input type="text" id="a-role" placeholder="Rôle (ex: Serveur Web)" />
-          <select id="a-auth">
-            <option value="1">Autorisé</option>
-            <option value="0">Non autorisé</option>
+        <h2>Ajouter ou autoriser un équipement</h2>
+        <div class="row">
+          <input id="net-host" placeholder="Nom machine (ex: SRV-WEB)" />
+          <input id="net-ip" placeholder="IP (ex: 192.168.1.25)" />
+          <input id="net-role" placeholder="Rôle (ex: Serveur Web)" />
+          <select id="net-status">
+            <option value="authorized">Autorisé</option>
+            <option value="outside">Hors périmètre</option>
           </select>
-          <button class="primary" onclick="saveAsset()">Enregistrer</button>
+          <button class="btn" id="btn-net-save">Enregistrer</button>
         </div>
-        <div class="msg" id="asset-msg"></div>
+        <div class="status-msg" id="net-status-msg"></div>
       </div>
-
       <div class="card">
-        <h3>Équipements & Périmètre Réseau</h3>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr><th>Machine</th><th>Adresse IP</th><th>Rôle</th><th>Périmètre</th><th>État</th><th>Dernière activité</th></tr>
-            </thead>
-            <tbody id="assets-body"></tbody>
-          </table>
-        </div>
+        <h3>Équipements &amp; Périmètre Réseau</h3>
+        <table>
+          <thead>
+            <tr><th>Rôle</th><th>Périmètre</th><th>État</th><th>Dernière activité</th></tr>
+          </thead>
+          <tbody id="network-body"></tbody>
+        </table>
       </div>
     </section>
 
-    <!-- 4. RAPPORTS -->
-    <section id="tab-reports" class="tab-section">
+    <!-- RAPPORTS -->
+    <section id="tab-reports" class="panel">
       <div class="card">
-        <h3>Rapports & Exportation</h3>
-        <div class="toolbar">
-          <a href="/api/export.csv"><button class="primary" type="button">⬇ Télécharger CSV</button></a>
-          <button onclick="window.print()">🖨 Imprimer / Enregistrer en PDF</button>
-        </div>
-        <div id="report-summary" class="msg"></div>
-      </div>
-      <div class="card">
-        <h3>Top IP sources d'alertes</h3>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>Adresse IP</th><th>Nombre d'alertes</th></tr></thead>
-            <tbody id="top-ips-body"></tbody>
-          </table>
-        </div>
+        <h2>Rapports &amp; Export CSV</h2>
+        <p style="color: var(--muted);">Téléchargez l'extraction complète des alertes pour audit, archivage ou analyse statistique externe.</p>
+        <a class="btn" href="/api/export.csv" style="display: inline-block; text-decoration: none;">Télécharger export.csv</a>
       </div>
     </section>
 
-    <!-- 5. ADMINISTRATION -->
-    <section id="tab-admin" class="tab-section">
+    <!-- ADMINISTRATION -->
+    <section id="tab-admin" class="panel">
       <div class="card">
-        <h3>Paramètres du moteur de détection</h3>
-        <div class="toolbar">
-          <label>Seuil Force Brute : <input type="number" id="cfg-threshold" min="1" max="100" value="5" style="width:80px;" /></label>
-          <label>Fenêtre (min) : <input type="number" id="cfg-window" min="1" max="120" value="5" style="width:80px;" /></label>
-          <button class="primary" onclick="saveSettings()">Sauvegarder</button>
+        <h2>Paramètres du moteur de détection</h2>
+        <div class="row">
+          <label>Seuil Force Brute : <input id="cfg-threshold" type="number" value="5" min="1" style="width: 80px;" /></label>
+          <label>Fenêtre (min) : <input id="cfg-window" type="number" value="5" min="1" style="width: 80px;" /></label>
+          <label>λ EWMA : <input id="cfg-lambda" type="number" step="0.05" value="0.3" min="0.05" max="1" style="width: 90px;" /></label>
+          <button class="btn" id="btn-cfg-save">Sauvegarder</button>
         </div>
-        <div class="msg" id="admin-msg"></div>
+        <div class="status-msg" id="cfg-status"></div>
       </div>
-
       <div class="card">
         <h3>Journal d'audit (actions)</h3>
-        <div class="table-wrap">
-          <table>
-            <thead><tr><th>ID</th><th>Horodatage</th><th>Acteur</th><th>Action</th></tr></thead>
-            <tbody id="audit-body"></tbody>
-          </table>
-        </div>
+        <table>
+          <thead>
+            <tr><th>Horodatage</th><th>Acteur</th><th>Action</th></tr>
+          </thead>
+          <tbody id="audit-body"></tbody>
+        </table>
       </div>
     </section>
   </main>
 
-  <script src="{{ url_for('static', filename='script.js') }}"></script>
+  <script src="/static/script.js"></script>
 </body>
 </html>
